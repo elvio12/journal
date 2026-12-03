@@ -4,7 +4,7 @@
   const cfg=window.TRADEFLOW_SYNC||{},url=String(cfg.url||"").trim().replace(/\/+(rest\/v1\/?)?$/,""),key=String(cfg.key||"").trim();
   const role=k=>{try{return JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).role}catch{return null}};
   const watchers=[];let known="",seen="";let session=null,running=false,again=false,fullNext=true,head=0,timer=0,leaving=false;
-  const say=t=>$("smsg2").textContent=t,state=t=>$("sstate").textContent=t;
+  const say=t=>{$("smsg2").textContent=t;const m=$("wmsg");if(m)m.textContent=t},state=t=>$("sstate").textContent=t;
   const read=()=>{try{return JSON.parse(localStorage.getItem(SESSION))}catch{return null}};
   const keep=s=>{session=s;try{s?localStorage.setItem(SESSION,JSON.stringify(s)):localStorage.removeItem(SESSION)}catch{}};
   const fail=(code,status)=>Object.assign(new Error(code),{code,status});
@@ -92,8 +92,11 @@
     return ok;
   }
   const soon=()=>{clearTimeout(timer);timer=setTimeout(()=>sync(),800)};
+  const welcome=()=>{const w=$("welcome");if(!w)return;const hide=!!session||!url||!key;
+    if(hide&&!w.hidden){$("wsign").reset();$("wlog").reset()}w.hidden=hide};
   function show(){
-    $("sform").hidden=!!session;$("sin").hidden=!session;
+    welcome();
+    $("sform").hidden=!!session;$("supbox").hidden=!!session;$("sin").hidden=!session;
     if(session)$("swho").textContent="Compte : "+session.email;else state("Désactivée");
     const now=session?session.uid:"";if(now)seen=now;if(now!==known){known=now;for(const f of watchers)f()}
   }
@@ -117,6 +120,39 @@
       :`Connexion refusée (${e.status||""} ${e.code}). Vérifiez config.js.`)}
     $("sgo").disabled=false;
   });
+  $("supform").addEventListener("submit",async ev=>{
+    ev.preventDefault();const pseudo=$("supseudo").value.trim(),email=$("supmail").value.trim(),password=$("suppass").value,invite=$("supcode").value.trim();
+    if(pseudo.length<2||pseudo.length>30){say("Le pseudo doit faire de 2 à 30 caractères.");return}
+    if(!email||password.length<10){say("Indiquez une adresse e-mail et un mot de passe de 10 caractères minimum.");return}
+    if(!invite){say("Indiquez le code d'invitation.");return}
+    $("supgo").disabled=true;say("Création du compte…");
+    try{
+      const j=await call("/auth/v1/signup",{method:"POST",body:{email,password,data:{pseudo,invite}}});
+      if(!j?.access_token){say("Compte créé, mais l'adresse e-mail doit être confirmée : le responsable du site doit désactiver « Confirm email » dans Supabase (Authentication > Sign In / Providers > Email).");$("supgo").disabled=false;return}
+      const s=fromAuth(j),owner=await S.owner();
+      if(owner&&owner!==s.uid){
+        if(!confirm("Ce téléphone contient les données d'un autre compte. Les effacer d'ici et charger celles de ce compte ? Les changements non synchronisés de l'ancien compte seront perdus."))
+          {say("Compte créé : connectez-vous plus tard avec « Se connecter ».");$("supgo").disabled=false;return}
+        await S.wipe();keep(s);location.reload();return;
+      }
+      keep(s);$("supform").reset();fullNext=true;show();await sync(true);
+    }catch(e){say(e.code==="reseau"?"Connexion impossible : vérifiez le réseau et l'adresse du projet dans config.js."
+      :e.code==="user_already_exists"||e.code==="email_exists"?"Cette adresse e-mail a déjà un compte : utilisez « Se connecter »."
+      :e.code==="signup_disabled"?"Les inscriptions sont désactivées dans Supabase (Authentication > Sign In / Providers > « Allow new users to sign up »)."
+      :e.code==="weak_password"?"Mot de passe trop faible : choisissez-en un plus long et moins courant."
+      :e.code==="over_request_rate_limit"||e.code==="over_email_send_rate_limit"||e.status===429?"Trop d'essais : patientez quelques minutes."
+      :e.status===500||e.status===422?"Inscription refusée : code d'invitation incorrect, pseudo déjà pris ou adresse e-mail invalide.":`Inscription refusée (${e.status||""} ${e.code}).`)}
+    $("supgo").disabled=false;
+  });
+  if($("welcome")){
+    const tab=sign=>{$("wsign").hidden=!sign;$("wlog").hidden=sign;$("wtsign").classList.toggle("primary",sign);$("wtlog").classList.toggle("primary",!sign);say("")};
+    $("wtsign").onclick=()=>tab(true);$("wtlog").onclick=()=>tab(false);
+    $("wsign").addEventListener("submit",ev=>{ev.preventDefault();
+      $("supseudo").value=$("wspseudo").value;$("supmail").value=$("wsmail").value;$("suppass").value=$("wspass").value;$("supcode").value=$("wscode").value;$("supform").requestSubmit()});
+    $("wlog").addEventListener("submit",ev=>{ev.preventDefault();$("semail").value=$("wlmail").value;$("spass").value=$("wlpass").value;$("sform").requestSubmit()});
+    new MutationObserver(()=>{const b=$("supgo").disabled||$("sgo").disabled;$("wsgo").disabled=$("wlgo").disabled=b}).observe($("supgo"),{attributes:true,attributeFilter:["disabled"]});
+    new MutationObserver(()=>{const b=$("supgo").disabled||$("sgo").disabled;$("wsgo").disabled=$("wlgo").disabled=b}).observe($("sgo"),{attributes:true,attributeFilter:["disabled"]});
+  }
   $("snow").onclick=()=>sync(true);
   $("sout").onclick=async()=>{
     $("sout").disabled=true;await sync(true);
@@ -135,8 +171,8 @@
     catch(e){say(`Le changement a échoué (${e.code}).`)}
   });
 
-  if(!url||!key){$("sform").hidden=$("sin").hidden=true;state("Non configurée");say("Renseignez le fichier config.js de votre site pour activer la synchronisation.");return}
-  if(/^sb_secret_/.test(key)||role(key)==="service_role"){$("sform").hidden=$("sin").hidden=true;state("Bloquée");keep(null);
+  if(!url||!key){$("sform").hidden=$("supbox").hidden=$("sin").hidden=true;state("Non configurée");say("Renseignez le fichier config.js de votre site pour activer la synchronisation.");return}
+  if(/^sb_secret_/.test(key)||role(key)==="service_role"){$("sform").hidden=$("supbox").hidden=$("sin").hidden=true;state("Bloquée");keep(null);
     say("DANGER : config.js contient une clé secrète. Supprimez-la du site, désactivez-la dans Supabase et utilisez la clé « publishable ».");return}
   session=read();window.tfCloud={api,session:()=>session,on:f=>watchers.push(f)};show();
   S.onChange(()=>{if(session)soon()});
