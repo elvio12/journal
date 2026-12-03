@@ -1,12 +1,12 @@
 /* Synchronisation entre appareils : copie locale d'abord, puis échange avec Supabase quand le réseau est disponible */
 (function(){
-  const $=i=>document.getElementById(i),S=window.tfStore,SESSION="tradeflow-session",TABLE="/rest/v1/tradeflow_docs";
+  const $=i=>document.getElementById(i),S=window.tfStore,SESSION="tradeflow-session",ACT="tradeflow-activity",TABLE="/rest/v1/tradeflow_docs";
   const cfg=window.TRADEFLOW_SYNC||{},url=String(cfg.url||"").trim().replace(/\/+(rest\/v1\/?)?$/,""),key=String(cfg.key||"").trim();
   const role=k=>{try{return JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).role}catch{return null}};
   const watchers=[];let known="",seen="";let session=null,running=false,again=false,fullNext=true,head=0,timer=0,leaving=false;
   const say=t=>{$("smsg2").textContent=t;const m=$("wmsg");if(m)m.textContent=t},state=t=>$("sstate").textContent=t;
   const read=()=>{try{return JSON.parse(localStorage.getItem(SESSION))}catch{return null}};
-  const keep=s=>{session=s;try{s?localStorage.setItem(SESSION,JSON.stringify(s)):localStorage.removeItem(SESSION)}catch{}};
+  const keep=s=>{session=s;try{if(s){localStorage.setItem(SESSION,JSON.stringify(s));localStorage.setItem(ACT,String(Date.now()))}else localStorage.removeItem(SESSION)}catch{}};
   const fail=(code,status)=>Object.assign(new Error(code),{code,status});
 
   async function call(path,{method="GET",body,token,prefer}={}){
@@ -182,5 +182,23 @@
     if(next&&seen&&next.uid!==seen){session=null;location.reload();return}session=next;show()});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync(true)});
   setInterval(()=>{if(!document.hidden)sync()},20000);
+  /* Reconnexion exigée après 10 minutes sans utilisation (les données restent sur le téléphone) */
+  const IDLE_MS=10*60*1000;
+  const lastAct=()=>{try{return Number(localStorage.getItem(ACT))||0}catch{return 0}};
+  let wrote=0;
+  const touch=()=>{const n=Date.now();if(!session||n-wrote<5000)return;wrote=n;try{localStorage.setItem(ACT,String(n))}catch{}};
+  async function autoLock(){
+    if(!session||leaving)return;
+    try{await Promise.race([sync(true),new Promise(r=>setTimeout(r,8000))])}catch{}
+    if(!session)return;
+    leaving=true;try{await call("/auth/v1/logout?scope=local",{method:"POST",token:session?.access})}catch{}
+    keep(null);leaving=false;show();say("Session fermée après 10 minutes d'inactivité : reconnectez-vous.");
+  }
+  const check=()=>{const t=lastAct();if(session&&t&&Date.now()-t>IDLE_MS)autoLock()};
+  ["pointerdown","keydown","touchstart","scroll","wheel"].forEach(e=>addEventListener(e,touch,{passive:true,capture:true}));
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){check();touch()}});
+  setInterval(check,15000);
+  if(session&&!lastAct()){try{localStorage.setItem(ACT,String(Date.now()))}catch{}}
+  check();
   sync(true);
 })();
