@@ -93,7 +93,7 @@
   }
   const soon=()=>{clearTimeout(timer);timer=setTimeout(()=>sync(),800)};
   const INTRO="tradeflow-intro",introSeen=()=>{try{return localStorage.getItem(INTRO)==="1"}catch{return false}};
-  const wview=land=>{$("wland").hidden=!land;$("wform").hidden=land;const w=$("welcome");if(w){w.classList.toggle("onland",land);w.scrollTop=0}};
+  const wview=land=>{$("wland").hidden=!land;$("wform").hidden=land;const w=$("welcome");if(w)w.scrollTop=0};
   const welcome=()=>{const w=$("welcome");if(!w)return;const hide=!!session||!url||!key;
     if(hide&&!w.hidden){$("wsign").reset();$("wlog").reset()}
     if(!hide&&w.hidden)wview(!introSeen());
@@ -149,9 +149,7 @@
     $("supgo").disabled=false;
   });
   if($("welcome")){
-    try{const src={trading:document.querySelector("#welcome .wph").src,formes:document.querySelector("#welcome .wbg").src};
-      document.querySelectorAll("#wland img[data-img]").forEach(i=>{i.src=src[i.dataset.img];if(i.dataset.pos)i.style.objectPosition=i.dataset.pos})}catch{}
-    document.querySelectorAll("#wland [data-l]").forEach(a=>a.onclick=()=>{const t=document.getElementById(a.dataset.l);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})});
+    try{$("wph2").src=document.querySelector("#welcome .wph").src}catch{}
     document.querySelectorAll("[data-wgo]").forEach(b=>b.onclick=()=>{try{localStorage.setItem(INTRO,"1")}catch{}wview(false);tab(b.dataset.wgo==="sign")});
     $("wback").onclick=()=>wview(true);
     const tab=sign=>{$("wsign").hidden=!sign;$("wlog").hidden=sign;$("wtsign").classList.toggle("primary",sign);$("wtlog").classList.toggle("primary",!sign);say("")};
