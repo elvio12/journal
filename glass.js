@@ -41,7 +41,7 @@ html[data-pal="${i}"][data-theme="light"]{--acc:${l};--on:${on(l)};--bg:hsl(${h}
   const root=document.documentElement,K="az-palette";
   const set=i=>{if(i==null||i<0){root.removeAttribute("data-pal")}else root.setAttribute("data-pal",i);try{localStorage.setItem(K,i==null?"":i)}catch{}
     pop.querySelectorAll("button").forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)))};
-  const btn=document.createElement("button");btn.type="button";btn.id="pal";btn.title="Couleurs du thème";btn.setAttribute("aria-label","Choisir une palette de couleurs");
+  const btn=document.createElement("button");btn.type="button";btn.id="pal";btn.title="Couleurs du thème";btn.setAttribute("aria-label","Choisir une palette de couleurs");btn.innerHTML="<i></i>Thèmes";
   const pop=document.createElement("div");pop.id="palpop";pop.append(Object.assign(document.createElement("p"),{textContent:"Palette de couleurs"}));
   P.forEach((p,i)=>{const b=document.createElement("button");b.type="button";b.title=p[0];b.setAttribute("aria-label",p[0]);b.style.background=p[2];b.onclick=()=>set(i);pop.append(b)});
   btn.onclick=e=>{e.stopPropagation();pop.classList.toggle("on")};document.addEventListener("click",e=>{if(!pop.contains(e.target))pop.classList.remove("on")});
