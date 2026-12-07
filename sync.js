@@ -152,6 +152,7 @@
     try{$("wph2").src=document.querySelector("#welcome .wph").src}catch{}
     document.querySelectorAll("[data-wgo]").forEach(b=>b.onclick=()=>{try{localStorage.setItem(INTRO,"1")}catch{}wview(false);tab(b.dataset.wgo==="sign")});
     $("wback").onclick=()=>wview(true);
+    try{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("on");io.unobserve(e.target)}}),{threshold:.12});document.querySelectorAll("#wland .rv").forEach(x=>io.observe(x))}catch{document.querySelectorAll("#wland .rv").forEach(x=>x.classList.add("on"))}
     const tab=sign=>{$("wsign").hidden=!sign;$("wlog").hidden=sign;$("wtsign").classList.toggle("primary",sign);$("wtlog").classList.toggle("primary",!sign);say("")};
     $("wtsign").onclick=()=>tab(true);$("wtlog").onclick=()=>tab(false);
     $("wsign").addEventListener("submit",ev=>{ev.preventDefault();
