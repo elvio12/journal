@@ -27,3 +27,25 @@
   new MutationObserver(()=>anim()).observe(root,{childList:true,subtree:true});
   anim();
 })();
+
+/* Thèmes de couleur (10 palettes) : accent + fonds sombre/clair dérivés, compatibles mode clair/sombre */
+(function(){
+  const P=[["Bleu",218,"#0066ff","#0057d9"],["Vert",156,"#00b86b","#00875a"],["Jaune",46,"#ffc800","#8a6500"],["Orange",16,"#ff5a1f","#d84300"],["Rouge",358,"#ff2a2f","#d4161b"],["Rose",346,"#ff2d5f","#d6154b"],["Violet",257,"#6a2cff","#5b21e6"],["Cyan",193,"#00c8ff","#007a99"],["Beige",35,"#e9cfae","#8a6a3b"],["Mono",0,"#cfcfcf","#222222"]];
+  const lum=h=>{const n=parseInt(h.slice(1),16),f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(n>>16)+.7152*f((n>>8)&255)+.0722*f(n&255)};
+  const on=h=>lum(h)>.35?"#0b1220":"#ffffff";
+  let css="";P.forEach((p,i)=>{const[,h,d,l]=p,s=h===0&&i===9?0:1,S=k=>Math.round(k*s);
+    css+=`html[data-pal="${i}"][data-theme="dark"]{--acc:${d};--on:${on(d)};--bg:hsl(${h} ${S(45)}% 5%);--card:hsl(${h} ${S(32)}% 9%);--hover:hsl(${h} ${S(32)}% 14%);--line:hsl(${h} ${S(24)}% 19%)}
+html[data-pal="${i}"][data-theme="light"]{--acc:${l};--on:${on(l)};--bg:hsl(${h} ${S(30)}% 96%);--card:#fff;--hover:hsl(${h} ${S(35)}% 92%);--line:hsl(${h} ${S(22)}% 86%)}
+`});
+  const st=document.createElement("style");st.id="palcss";st.textContent=css;document.head.append(st);
+  const root=document.documentElement,K="az-palette";
+  const set=i=>{if(i==null||i<0){root.removeAttribute("data-pal")}else root.setAttribute("data-pal",i);try{localStorage.setItem(K,i==null?"":i)}catch{}
+    pop.querySelectorAll("button").forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)))};
+  const btn=document.createElement("button");btn.type="button";btn.id="pal";btn.title="Couleurs du thème";btn.setAttribute("aria-label","Choisir une palette de couleurs");
+  const pop=document.createElement("div");pop.id="palpop";pop.append(Object.assign(document.createElement("p"),{textContent:"Palette de couleurs"}));
+  P.forEach((p,i)=>{const b=document.createElement("button");b.type="button";b.title=p[0];b.setAttribute("aria-label",p[0]);b.style.background=p[2];b.onclick=()=>set(i);pop.append(b)});
+  btn.onclick=e=>{e.stopPropagation();pop.classList.toggle("on")};document.addEventListener("click",e=>{if(!pop.contains(e.target))pop.classList.remove("on")});
+  document.body.append(btn,pop);
+  let v=null;try{const s=localStorage.getItem(K);if(s!==""&&s!=null)v=+s}catch{}
+  set(v==null?0:v);
+})();
