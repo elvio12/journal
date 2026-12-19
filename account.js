@@ -12,6 +12,8 @@
   const display=()=>(me&&me.pseudo)||ls(NAME)||(emailOf()?emailOf().split("@")[0]:"Mon compte");
   const initials=n=>n.split(/\s+/).filter(Boolean).slice(0,2).map(w=>[...w][0]).join("").toUpperCase()||"?";
   function paintAvatar(el,n){const a=(me&&me.avatar)||ls(AV);el.textContent=a?"":initials(n);el.style.backgroundImage=a?`url("${a}")`:"";el.style.backgroundSize="cover";el.style.backgroundPosition="center"}
+  function ago(ts){if(!ts)return"jamais vu";const s=Math.max(0,(Date.now()-new Date(ts))/1000);if(s<150)return"en ligne";const m=Math.round(s/60);if(m<60)return"vu il y a "+m+" min";const hh=Math.round(m/60);if(hh<24)return"vu il y a "+hh+" h";const d=new Date(ts),t=d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}),j=Math.floor(hh/24);return j===1?"vu hier à "+t:"vu le "+d.toLocaleDateString("fr-FR",{day:"numeric",month:"short"})+" à "+t}
+  function presence(ts,self){const on=self||(ts&&Date.now()-new Date(ts)<150000);const e=h("span","cppres"+(on?" on":""));e.append(h("i"),document.createTextNode(on?"En ligne":ago(ts)));return e}
   async function loadMe(){me=null;if(!C||!uidOf())return;try{const r=await C.api("/rest/v1/tradeflow_members?select=user_id,pseudo,admin,avatar&user_id=eq."+uidOf());me=r.find(x=>x.user_id===uidOf())||null}catch{}}
   function sidebar(){const n=display();const u=$("auser"),i=$("ainitials");if(u&&!(typeof demo!=="undefined"&&demo))u.textContent=n;if(i&&!(typeof demo!=="undefined"&&demo))paintAvatar(i,n);const card=u&&u.closest("div");}
   /* ---- profil */
@@ -35,10 +37,10 @@
     const sec=$("cpadmin");sec.hidden=!(me&&me.admin);if(sec.hidden)return;
     try{const c=await rpc("tradeflow_admin_code_lire");$("cpcode").value=c||""}catch(e){msg("cpcmsg",why(e))}
     const list=$("cpmem");list.replaceChildren();
-    try{const ms=await rpc("tradeflow_admin_membres");ms.forEach(m=>{const row=h("div","cprow");const who=h("div","cpwho");who.append(h("b","",m.pseudo),h("span","note",m.email+(m.admin?" · administrateur":"")));row.append(who);
+    try{const ms=await rpc("tradeflow_admin_membres");ms.forEach(m=>{const row=h("div","cprow");const who=h("div","cpwho");who.append(h("b","",m.pseudo),h("span","note",m.email+(m.admin?" · administrateur":"")));const pr=presence(m.last_seen,m.user_id===uidOf());who.append(pr);row.append(who);
       if(m.user_id!==uidOf()){const r=h("button","",m.admin?"Retirer admin":"Rendre admin");r.type="button";r.onclick=async()=>{try{await rpc("tradeflow_admin_role",{p_user:m.user_id,p_admin:!m.admin});admin()}catch(e){msg("cpamsg",why(e))}};
         const d=h("button","","Retirer");d.type="button";d.onclick=async()=>{if(!confirm("Retirer "+m.pseudo+" du chat ? Son compte et son journal ne sont pas supprimés."))return;try{await rpc("tradeflow_admin_retirer",{p_user:m.user_id});admin()}catch(e){msg("cpamsg",why(e))}};row.append(r,d)}
-      list.append(row)})}catch(e){msg("cpamsg",why(e))}
+      list.append(row)});const on=ms.filter(m=>m.user_id===uidOf()||(m.last_seen&&Date.now()-new Date(m.last_seen)<150000)).length;list.prepend(h("p","note cpsum",on+" en ligne sur "+ms.length+" membre(s) · mise à jour automatique"))}catch(e){msg("cpamsg",why(e))}
   }
   async function wipeLocal(){try{localStorage.clear();sessionStorage.clear()}catch{}try{const dbs=indexedDB.databases?await indexedDB.databases():[];dbs.forEach(d=>d.name&&indexedDB.deleteDatabase(d.name))}catch{}try{const ks=await caches.keys();ks.forEach(k=>caches.delete(k))}catch{}}
   async function draw(){
@@ -71,5 +73,9 @@
   if(go){go.style.cursor="pointer";go.title="Mon compte";go.onclick=()=>{location.hash="compte"}}
   const d0=window.drawAccount;if(typeof d0==="function")window.drawAccount=function(){const r=d0.apply(this,arguments);try{sidebar()}catch{}return r};
   let shown=false;const check=()=>{if(location.hash==="#compte"){if(!shown||true){shown=true;draw()}}else shown=false};
-  addEventListener("hashchange",check);if(C)C.on(()=>{if(location.hash==="#compte")draw();else loadMe().then(sidebar)});check();if(C)loadMe().then(sidebar);
+  // présence : un signal toutes les minutes tant que le site est ouvert et visible
+  const ping=()=>{if(C&&uidOf()&&!document.hidden)C.api("/rest/v1/rpc/tradeflow_ping",{method:"POST",body:{}}).catch(()=>{})};
+  ping();setInterval(ping,60000);document.addEventListener("visibilitychange",ping);addEventListener("focus",ping);
+  setInterval(()=>{if(location.hash==="#compte"&&me&&me.admin&&!document.hidden&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest("#cpbox")&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))admin()},30000);
+  addEventListener("hashchange",check);if(C)C.on(()=>{ping();if(location.hash==="#compte")draw();else loadMe().then(sidebar)});check();if(C)loadMe().then(sidebar);
 })();
