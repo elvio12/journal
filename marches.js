@@ -7,7 +7,7 @@
   const frame=document.getElementById("mkframe"),note=document.getElementById("mknote");
   const theme=()=>document.documentElement.dataset.theme==="light"?"light":"dark";
   const url=()=>{
-    if(view==="chart")return"https://s.tradingview.com/widgetembed/?"+new URLSearchParams({symbol:sym,interval:tf,theme:theme(),style:"1",locale:"fr",timezone:"exchange",withdateranges:"1",hide_side_toolbar:"0",allow_symbol_change:"1",saveimage:"0",toolbarbg:theme()==="light"?"f1f3f6":"0b0e14"});
+    if(view==="chart")return"https://s.tradingview.com/widgetembed/?"+new URLSearchParams({symbol:sym,interval:tf,theme:theme(),style:"1",locale:"fr",timezone:"exchange",withdateranges:"1",hide_side_toolbar:"0",allow_symbol_change:"1",saveimage:"1",toolbarbg:theme()==="light"?"f1f3f6":"0b0e14"});
     const cfg={chart:0,cal:{colorTheme:theme(),isTransparent:true,width:"100%",height:"100%",locale:"fr",importanceFilter:"0,1",currencyFilter:"EUR,USD,GBP,JPY,CHF,AUD,CAD"},rates:{colorTheme:theme(),isTransparent:true,width:"100%",height:"100%",locale:"fr",currencies:["EUR","USD","JPY","GBP","CHF","AUD","CAD"]}}[view];
     return(view==="cal"?"https://s.tradingview.com/embed-widget/events/":"https://s.tradingview.com/embed-widget/forex-cross-rates/")+"?locale=fr#"+encodeURIComponent(JSON.stringify(cfg));
   };
